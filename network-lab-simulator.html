@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Network Lab Simulator — TKJ Interactive</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #0f1628;
+    --panel2: #141d35;
+    --border: #1e2d50;
+    --accent: #00d4ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --accent4: #bf5fff;
+    --text: #e0eaff;
+    --text-dim: #5a7090;
+    --cable-eth: #00d4ff;
+    --cable-fiber: #ff6b35;
+    --cable-serial: #ffcc00;
+    --glow: 0 0 20px rgba(0,212,255,0.4);
+    --glow2: 0 0 20px rgba(255,107,53,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body{
+    font-family:'Space Mono', monospace;
+    background:var(--bg);
+    color:var(--text);
+
+    width:100%;
+    min-height:100vh;
+
+    display:flex;
+    flex-direction:column;
+
+    overflow:hidden;
+}
+
+  /* ===== HEADER ===== */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    z-index: 100;
+    flex-shrink: 0;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo-icon {
+    width: 38px; height: 38px;
+    background: linear-gradient(135deg, var(--accent), var(--accent4));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow);
+  }
+  .logo h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, var(--accent), var(--accent4));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+  .logo span {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    display: block;
+    font-weight: 400;
+    letter-spacing: 2px;
+    -webkit-text-fill-color: var(--text-dim);
+  }
+
+  .header-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .btn {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); box-shadow: var(--glow); }
+  .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .btn.danger { border-color: #ff3355; color: #ff3355; }
+  .btn.danger:hover { background: #ff3355; color: white; }
+  .btn.success { border-color: var(--accent3); color: var(--accent3); }
+  .btn.success:hover { background: var(--accent3); color: var(--bg); }
+
+  .status-bar {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    font-size: 0.65rem;
+    color: var(--text-dim);
+  }
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+  }
+
+  /* ===== MAIN LAYOUT ===== */
+  .main{
+    display:flex;
+    flex:1;
+    overflow:hidden;
+
+    width:100%;
+    height:calc(100vh - 70px);
+}
+
+  /* ===== SIDEBAR ===== */
+  .sidebar{
+    width:220px;
+    min-width:220px;
+    max-width:220px;
+
+    background:var(--panel);
+    border-right:1px solid var(--border);
+
+    display:flex;
+    flex-direction:column;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+}
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .sidebar-section {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-title {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .device-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .device-item {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: grab;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .device-item::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent, rgba(255,255,255,0.03));
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .device-item:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(0,212,255,0.2);
+  }
+  .device-item:hover::before { opacity: 1; }
+  .device-item:active { cursor: grabbing; }
+
+  .device-icon {
+    font-size: 24px;
+    line-height: 1;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  }
+  .device-label {
+    font-size: 0.58rem;
+    color: var(--text-dim);
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+
+  /* Cable types */
+  .cable-list { display: flex; flex-direction: column; gap: 6px; }
+  .cable-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.65rem;
+    transition: all 0.2s;
+  }
+  .cable-item:hover { border-color: var(--accent); }
+  .cable-item.selected { border-color: var(--accent); background: rgba(0,212,255,0.1); }
+  .cable-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* Topology presets */
+  .preset-list { display: flex; flex-direction: column; gap: 6px; }
+  .preset-btn {
+    width: 100%;
+    padding: 8px 10px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.62rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    letter-spacing: 0.3px;
+  }
+  .preset-btn:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ===== CANVAS AREA ===== */
+  .canvas-wrap{
+    flex:1;
+    position:relative;
+
+    overflow:hidden;
+
+    min-width:0;
+    min-height:0;
+
+    background:var(--bg);
+
+    background-image:
+      linear-gradient(rgba(30,45,80,0.3) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(30,45,80,0.3) 1px, transparent 1px);
+
+    background-size:40px 40px;
+}
+
+  #canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ===== DEVICE NODES ===== */
+  .node {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: grab;
+    z-index: 10;
+    transition: filter 0.2s;
+  }
+  .node:active { cursor: grabbing; }
+  .node-body {
+    width: 72px; height: 72px;
+    background: var(--panel2);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    position: relative;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .node:hover .node-body {
+    border-color: var(--accent);
+    box-shadow: var(--glow), 0 4px 20px rgba(0,0,0,0.6);
+    transform: scale(1.05);
+  }
+  .node.selected .node-body {
+    border-color: var(--accent);
+    box-shadow: var(--glow);
+  }
+  .node.connecting .node-body {
+    border-color: var(--accent2);
+    box-shadow: var(--glow2);
+    animation: connecting-pulse 0.8s infinite;
+  }
+  @keyframes connecting-pulse {
+    0%,100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+  .node-label {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    background: rgba(10,14,26,0.8);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    max-width: 90px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .node-status {
+    position: absolute;
+    top: -4px; right: -4px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent3);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 6px var(--accent3);
+  }
+  .node-status.off { background: #ff3355; box-shadow: 0 0 6px #ff3355; }
+  .node-port {
+    position: absolute;
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    border: 2px solid var(--bg);
+    cursor: crosshair;
+    transition: transform 0.2s;
+  }
+  .node-port:hover { transform: scale(1.5); }
+  .port-top    { top: -5px; left: 50%; transform: translateX(-50%); }
+  .port-bottom { bottom: -5px; left: 50%; transform: translateX(-50%); }
+  .port-left   { left: -5px; top: 50%; transform: translateY(-50%); }
+  .port-right  { right: -5px; top: 50%; transform: translateY(-50%); }
+  .port-top:hover    { transform: translateX(-50%) scale(1.5); }
+  .port-bottom:hover { transform: translateX(-50%) scale(1.5); }
+  .port-left:hover   { transform: translateY(-50%) scale(1.5); }
+  .port-right:hover  { transform: translateY(-50%) scale(1.5); }
+
+  /* ===== PACKET ANIMATION ===== */
+  .packet {
+    position: absolute;
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 50;
+    box-shadow: 0 0 8px currentColor;
+  }
+
+  /* ===== RIGHT PANEL ===== */
+  .info-panel{
+    width:240px;
+    min-width:240px;
+    max-width:240px;
+
+    background:var(--panel);
+    border-left:1px solid var(--border);
+
+    display:flex;
+    flex-direction:column;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+}
+  .info-panel::-webkit-scrollbar { width: 4px; }
+  .info-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .info-section {
+    padding: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .info-title {
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .info-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .info-card h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(30,45,80,0.5);
+    font-size: 0.6rem;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-row label { color: var(--text-dim); }
+  .info-row value { color: var(--text); font-weight: 700; }
+
+  /* IP edit */
+  .ip-input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    padding: 3px 6px;
+    width: 110px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .ip-input:focus { border-color: var(--accent); box-shadow: 0 0 8px rgba(0,212,255,0.3); }
+
+  /* Log */
+  .log-list {
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .log-list::-webkit-scrollbar { width: 3px; }
+  .log-list::-webkit-scrollbar-thumb { background: var(--border); }
+  .log-entry {
+    font-size: 0.58rem;
+    padding: 4px 6px;
+    background: var(--panel2);
+    border-radius: 4px;
+    color: var(--text-dim);
+    border-left: 2px solid var(--border);
+  }
+  .log-entry.success { border-color: var(--accent3); color: var(--accent3); }
+  .log-entry.error   { border-color: #ff3355; color: #ff3355; }
+  .log-entry.info    { border-color: var(--accent); color: var(--accent); }
+  .log-entry.warn    { border-color: var(--accent2); color: var(--accent2); }
+  .log-time {
+    color: var(--text-dim);
+    margin-right: 4px;
+    opacity: 0.6;
+  }
+
+  /* Stats */
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat-box {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--accent);
+    display: block;
+  }
+  .stat-key {
+    font-size: 0.55rem;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* Tooltip */
+  .tooltip {
+    position: fixed;
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.7rem;
+    pointer-events: none;
+    z-index: 1000;
+    box-shadow: var(--glow);
+    min-width: 160px;
+  }
+  .tooltip h4 { color: var(--accent); margin-bottom: 6px; font-family: 'Syne', sans-serif; }
+  .tooltip p { color: var(--text-dim); line-height: 1.5; }
+
+  /* Context menu */
+  .ctx-menu {
+    position: fixed;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    z-index: 200;
+    min-width: 150px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  }
+  .ctx-item {
+    padding: 9px 14px;
+    font-size: 0.65rem;
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ctx-item:hover { background: var(--panel2); color: var(--accent); }
+  .ctx-item.sep { border-top: 1px solid var(--border); }
+  .ctx-item.del { color: #ff3355; }
+  .ctx-item.del:hover { background: rgba(255,51,85,0.1); }
+
+  /* Ping animation overlay */
+  .ping-ring {
+    position: absolute;
+    border: 2px solid var(--accent3);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 100;
+    animation: ping-expand 1s ease-out forwards;
+  }
+  @keyframes ping-expand {
+    0% { opacity: 1; transform: scale(0.5); }
+    100% { opacity: 0; transform: scale(2.5); }
+  }
+
+  /* Mode indicator */
+  .mode-badge {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--panel);
+    border: 1px solid var(--accent2);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 0.65rem;
+    color: var(--accent2);
+    z-index: 50;
+    pointer-events: none;
+    box-shadow: var(--glow2);
+    display: none;
+  }
+  .mode-badge.show { display: block; }
+
+  /* Legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 0.58rem; color: var(--text-dim);
+  }
+  .legend-line {
+    width: 24px; height: 3px; border-radius: 2px;
+  }
+
+  @media(max-width:1400px){
+
+    .sidebar{
+        width:180px;
+        min-width:180px;
+        max-width:180px;
+    }
+
+    .info-panel{
+        width:210px;
+        min-width:210px;
+        max-width:210px;
+    }
+
+}
+
+@media(max-width:1100px){
+
+    .main{
+        flex-direction:column;
+        height:auto;
+    }
+
+    .sidebar{
+        width:100%;
+        max-width:100%;
+        min-width:100%;
+    }
+
+    .info-panel{
+        width:100%;
+        max-width:100%;
+        min-width:100%;
+    }
+
+}
+
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🌐</div>
+    <div>
+      <h1>Network Lab Simulator</h1>
+      <span>TKJ INTERACTIVE SANDBOX v2.0</span>
+    </div>
+  </div>
+  <div class="header-controls">
+    <div class="status-bar">
+      <div class="status-dot"></div>
+      <span id="modeLabel">SANDBOX MODE</span>
+    </div>
+    <button class="btn success" onclick="startSimulation()" id="simBtn">▶ SIMULASI</button>
+    <button class="btn" onclick="stopSimulation()" id="stopBtn" style="display:none">⏹ STOP</button>
+    <button class="btn" onclick="pingAll()">📡 PING ALL</button>
+    <button class="btn danger" onclick="clearCanvas()">🗑 RESET</button>
+  </div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- LEFT SIDEBAR -->
+  <div class="sidebar">
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">⚙ Perangkat</div>
+      <div class="device-grid" id="devicePalette"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">🔌 Jenis Kabel</div>
+      <div class="cable-list" id="cableTypes"></div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">📐 Topologi Preset</div>
+      <div class="preset-list">
+        <button class="preset-btn" onclick="loadPreset('star')">⭐ Star (Bintang)</button>
+        <button class="preset-btn" onclick="loadPreset('bus')">🚌 Bus</button>
+        <button class="preset-btn" onclick="loadPreset('ring')">💍 Ring (Cincin)</button>
+        <button class="preset-btn" onclick="loadPreset('mesh')">🕸 Mesh (Jala)</button>
+        <button class="preset-btn" onclick="loadPreset('tree')">🌳 Tree (Pohon)</button>
+        <button class="preset-btn" onclick="loadPreset('hybrid')">🔀 Hybrid</button>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-title">📖 Legenda</div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-line" style="background:#00d4ff"></div>Ethernet</div>
+        <div class="legend-item"><div class="legend-line" style="background:#ff6b35"></div>Fiber</div>
+        <div class="legend-item"><div class="legend-line" style="background:#ffcc00"></div>Serial</div>
+        <div class="legend-item"><div class="legend-line" style="background:#bf5fff; border-top: 2px dashed #bf5fff; height:0"></div>Wireless</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-wrap" id="canvasWrap">
+    <svg id="canvas"></svg>
+    <div class="mode-badge" id="modeBadge">🔌 Klik perangkat tujuan untuk menghubungkan</div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="info-panel">
+
+    <div class="info-section">
+      <div class="info-title">📊 Statistik</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <span class="stat-val" id="statDevices">0</span>
+          <span class="stat-key">PERANGKAT</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val" id="statLinks">0</span>
+          <span class="stat-key">KONEKSI</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val" id="statPackets">0</span>
+          <span class="stat-key">PAKET</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-val" id="statErrors">0</span>
+          <span class="stat-key">ERROR</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-section" id="deviceInfoSection">
+      <div class="info-title">🖥 Info Perangkat</div>
+      <div class="info-card">
+        <h3 id="selName">Pilih perangkat...</h3>
+        <div class="info-row"><label>Tipe</label><value id="selType">—</value></div>
+        <div class="info-row">
+          <label>IP Address</label>
+          <input class="ip-input" id="selIP" value="—" onchange="updateIP(this.value)" />
+        </div>
+        <div class="info-row"><label>Status</label><value id="selStatus">—</value></div>
+        <div class="info-row"><label>Koneksi</label><value id="selConns">0</value></div>
+        <div class="info-row"><label>MAC</label><value id="selMAC">—</value></div>
+      </div>
+    </div>
+
+    <div class="info-section">
+      <div class="info-title">📋 Log Jaringan</div>
+      <div class="log-list" id="logList"></div>
+    </div>
+
+    <div class="info-section">
+      <div class="info-title">💡 Tips</div>
+      <div style="font-size:0.6rem; color:var(--text-dim); line-height:1.8">
+        • Drag perangkat dari panel kiri<br>
+        • Klik port (titik) untuk mulai kabel<br>
+        • Klik kanan perangkat = menu<br>
+        • ▶ Simulasi = aliran data hidup<br>
+        • Preset = topologi otomatis
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- TOOLTIP -->
+<div class="tooltip" id="tooltip" style="display:none"></div>
+
+<!-- CONTEXT MENU -->
+<div class="ctx-menu" id="ctxMenu" style="display:none"></div>
+
+window.addEventListener('resize', fitCanvas);
+
+function fitCanvas(){
+
+    const main = document.querySelector('.main');
+
+    if(window.innerWidth < 1100){
+
+        main.style.height = 'auto';
+
+    }else{
+
+        main.style.height = `calc(${window.innerHeight}px - 70px)`;
+
+    }
+
+}
+
+fitCanvas();
+<script>
+// =====================================================
+//  DEVICE DEFINITIONS
+// =====================================================
+const DEVICES = [
+  { type:'router',   icon:'🔀', label:'Router',      color:'#00d4ff', desc:'Menghubungkan jaringan berbeda, routing paket antar network.', ports:4, defaultIP:'192.168.1.1' },
+  { type:'switch',   icon:'🔁', label:'Switch',      color:'#39ff14', desc:'Menghubungkan banyak perangkat dalam 1 network, Layer 2.', ports:8, defaultIP:'192.168.1.2' },
+  { type:'hub',      icon:'⭕', label:'Hub',          color:'#ffcc00', desc:'Broadcast sederhana, semua port menerima data (Layer 1).', ports:4, defaultIP:'N/A' },
+  { type:'pc',       icon:'💻', label:'PC/Client',   color:'#bf5fff', desc:'End device, pengguna akhir jaringan komputer.', ports:1, defaultIP:'192.168.1.10' },
+  { type:'server',   icon:'🖥', label:'Server',      color:'#ff6b35', desc:'Menyediakan layanan: web, DNS, DHCP, FTP, dll.', ports:2, defaultIP:'192.168.1.100' },
+  { type:'laptop',   icon:'💼', label:'Laptop',      color:'#bf5fff', desc:'End device portabel dengan koneksi wired/wireless.', ports:1, defaultIP:'192.168.1.11' },
+  { type:'ap',       icon:'📡', label:'Access Point', color:'#00d4ff', desc:'Wireless Access Point, menghubungkan device WiFi.', ports:2, defaultIP:'192.168.1.3' },
+  { type:'firewall', icon:'🔥', label:'Firewall',    color:'#ff3355', desc:'Keamanan jaringan, filter traffic berdasarkan rule.', ports:3, defaultIP:'192.168.1.254' },
+  { type:'modem',    icon:'📶', label:'Modem',       color:'#ffcc00', desc:'Modulasi/Demodulasi sinyal ISP ke jaringan lokal.', ports:2, defaultIP:'192.168.0.1' },
+  { type:'printer',  icon:'🖨', label:'Printer',     color:'#888',    desc:'Printer jaringan, terhubung via IP.', ports:1, defaultIP:'192.168.1.50' },
+];
+
+const CABLES = [
+  { id:'ethernet', label:'Ethernet (UTP)', color:'#00d4ff', dash:'none', speed:'100 Mbps' },
+  { id:'fiber',    label:'Fiber Optic',   color:'#ff6b35', dash:'none', speed:'1 Gbps' },
+  { id:'serial',   label:'Serial/WAN',    color:'#ffcc00', dash:'8,4',  speed:'2 Mbps' },
+  { id:'wireless', label:'Wireless',      color:'#bf5fff', dash:'5,5',  speed:'300 Mbps' },
+];
+
+// =====================================================
+//  STATE
+// =====================================================
+let nodes = {};
+let links = [];
+let nodeCounter = 0;
+let selectedNode = null;
+let connectingFrom = null;
+let selectedCable = 'ethernet';
+let simRunning = false;
+let packetCount = 0;
+let errorCount = 0;
+let animFrames = [];
+let simInterval = null;
+
+// =====================================================
+//  INIT
+// =====================================================
+function init() {
+  buildDevicePalette();
+  buildCableList();
+  updateStats();
+  log('info', 'Network Lab Simulator siap digunakan!');
+  log('info', 'Drag perangkat ke canvas untuk memulai.');
+
+  document.getElementById('canvasWrap').addEventListener('click', canvasClick);
+  document.getElementById('canvasWrap').addEventListener('contextmenu', e => { e.preventDefault(); hideCtx(); });
+  document.addEventListener('click', hideCtx);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { cancelConnect(); hideCtx(); }
+    if (e.key === 'Delete' && selectedNode) deleteNode(selectedNode);
+  });
+}
+
+function buildDevicePalette() {
+  const g = document.getElementById('devicePalette');
+  DEVICES.forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'device-item';
+    el.innerHTML = `<div class="device-icon">${d.icon}</div><div class="device-label">${d.label}</div>`;
+    el.draggable = true;
+    el.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('deviceType', d.type);
+    });
+    el.addEventListener('mouseenter', () => showTooltip(el, d));
+    el.addEventListener('mouseleave', hideTooltip);
+    g.appendChild(el);
+  });
+}
+
+function buildCableList() {
+  const c = document.getElementById('cableTypes');
+  CABLES.forEach(cb => {
+    const el = document.createElement('div');
+    el.className = 'cable-item' + (cb.id === selectedCable ? ' selected' : '');
+    el.id = 'cable-' + cb.id;
+    el.innerHTML = `<div class="cable-dot" style="background:${cb.color}"></div><div>${cb.label}<br><span style="color:var(--text-dim);font-size:0.55rem">${cb.speed}</span></div>`;
+    el.onclick = () => selectCable(cb.id);
+    c.appendChild(el);
+  });
+}
+
+// =====================================================
+//  DRAG & DROP
+// =====================================================
+const canvasWrap = document.getElementById('canvasWrap');
+canvasWrap.addEventListener('dragover', e => e.preventDefault());
+canvasWrap.addEventListener('drop', e => {
+  e.preventDefault();
+  const type = e.dataTransfer.getData('deviceType');
+  if (!type) return;
+  const rect = canvasWrap.getBoundingClientRect();
+  const x = e.clientX - rect.left - 36;
+  const y = e.clientY - rect.top - 36;
+  addNode(type, x, y);
+});
+
+// =====================================================
+//  ADD NODE
+// =====================================================
+function addNode(type, x, y, opts = {}) {
+  const def = DEVICES.find(d => d.type === type);
+  if (!def) return;
+  const id = 'node-' + (++nodeCounter);
+  const ip = opts.ip || def.defaultIP;
+  const label = opts.label || (def.label + ' ' + nodeCounter);
+  const mac = opts.mac || randomMAC();
+
+  nodes[id] = { id, type, label, ip, mac, x, y, def, connections: 0, on: true };
+
+  const el = document.createElement('div');
+  el.className = 'node';
+  el.id = id;
+  el.style.left = x + 'px';
+  el.style.top  = y + 'px';
+  el.innerHTML = `
+    <div class="node-body" id="${id}-body">
+      ${def.icon}
+      <div class="node-status" id="${id}-status"></div>
+      <div class="node-port port-top"    data-node="${id}" data-port="top"></div>
+      <div class="node-port port-bottom" data-node="${id}" data-port="bottom"></div>
+      <div class="node-port port-left"   data-node="${id}" data-port="left"></div>
+      <div class="node-port port-right"  data-node="${id}" data-port="right"></div>
+    </div>
+    <div class="node-label" id="${id}-label">${label}</div>`;
+
+  // Drag node
+  makeDraggable(el, id);
+
+  // Click node body
+  el.querySelector('.node-body').addEventListener('click', e => {
+    e.stopPropagation();
+    if (connectingFrom) {
+      finishConnect(id);
+    } else {
+      selectNode(id);
+    }
+  });
+
+  // Right-click
+  el.querySelector('.node-body').addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    showCtxMenu(e.clientX, e.clientY, id);
+  });
+
+  // Port click
+  el.querySelectorAll('.node-port').forEach(p => {
+    p.addEventListener('click', e => {
+      e.stopPropagation();
+      if (connectingFrom) {
+        finishConnect(id);
+      } else {
+        startConnect(id);
+      }
+    });
+  });
+
+  canvasWrap.appendChild(el);
+  updateStats();
+  log('success', `${def.label} ditambahkan: ${label} [${ip}]`);
+  return id;
+}
+
+// =====================================================
+//  DRAG NODE
+// =====================================================
+function makeDraggable(el, id) {
+  let ox, oy, dragging = false;
+  el.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('node-port')) return;
+    if (e.button !== 0) return;
+    dragging = true;
+    const rect = canvasWrap.getBoundingClientRect();
+    ox = e.clientX - nodes[id].x - rect.left;
+    oy = e.clientY - nodes[id].y - rect.top;
+    el.style.zIndex = 20;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const rect = canvasWrap.getBoundingClientRect();
+    let nx = e.clientX - rect.left - ox;
+    let ny = e.clientY - rect.top - oy;
+    nx = Math.max(0, Math.min(rect.width - 80, nx));
+    ny = Math.max(0, Math.min(rect.height - 100, ny));
+    nodes[id].x = nx;
+    nodes[id].y = ny;
+    el.style.left = nx + 'px';
+    el.style.top  = ny + 'px';
+    redrawLinks();
+  });
+  document.addEventListener('mouseup', () => {
+    if (dragging) { dragging = false; el.style.zIndex = 10; }
+  });
+}
+
+// =====================================================
+//  CONNECTIONS
+// =====================================================
+function selectCable(id) {
+  selectedCable = id;
+  document.querySelectorAll('.cable-item').forEach(el => el.classList.remove('selected'));
+  document.getElementById('cable-' + id).classList.add('selected');
+}
+
+function startConnect(fromId) {
+  connectingFrom = fromId;
+  document.getElementById(fromId).classList.add('connecting');
+  document.getElementById('modeBadge').classList.add('show');
+  log('info', `Pilih perangkat tujuan untuk kabel ${selectedCable}...`);
+}
+
+function finishConnect(toId) {
+  if (!connectingFrom || connectingFrom === toId) { cancelConnect(); return; }
+  // Check duplicate
+  const exists = links.find(l =>
+    (l.from === connectingFrom && l.to === toId) ||
+    (l.from === toId && l.to === connectingFrom));
+  if (exists) {
+    log('warn', 'Koneksi sudah ada antara perangkat ini!');
+    cancelConnect();
+    return;
+  }
+  const cable = CABLES.find(c => c.id === selectedCable);
+  links.push({ from: connectingFrom, to: toId, cable: selectedCable, color: cable.color, dash: cable.dash });
+  nodes[connectingFrom].connections++;
+  nodes[toId].connections++;
+  cancelConnect();
+  redrawLinks();
+  updateStats();
+  log('success', `${nodes[connectingFrom].label} ↔ ${nodes[toId].label} [${selectedCable.toUpperCase()}]`);
+  if (selectedNode) showNodeInfo(selectedNode);
+}
+
+function cancelConnect() {
+  if (connectingFrom) {
+    document.getElementById(connectingFrom)?.classList.remove('connecting');
+    connectingFrom = null;
+  }
+  document.getElementById('modeBadge').classList.remove('show');
+}
+
+function canvasClick(e) {
+  if (e.target === canvasWrap || e.target.tagName === 'svg') {
+    deselectNode();
+    cancelConnect();
+  }
+}
+
+// =====================================================
+//  SVG LINKS
+// =====================================================
+const svg = document.getElementById('canvas');
+
+function redrawLinks() {
+  // Remove old link elements
+  svg.querySelectorAll('.link-group').forEach(el => el.remove());
+
+  links.forEach((l, i) => {
+    const from = nodes[l.from];
+    const to   = nodes[l.to];
+    if (!from || !to) return;
+
+    const x1 = from.x + 36, y1 = from.y + 36;
+    const x2 = to.x + 36,   y2 = to.y + 36;
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.classList.add('link-group');
+    g.dataset.idx = i;
+
+    // Shadow line
+    const shadow = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    shadow.setAttribute('x1', x1); shadow.setAttribute('y1', y1);
+    shadow.setAttribute('x2', x2); shadow.setAttribute('y2', y2);
+    shadow.setAttribute('stroke', 'rgba(0,0,0,0.4)');
+    shadow.setAttribute('stroke-width', '5');
+    shadow.setAttribute('stroke-linecap', 'round');
+
+    // Main line
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    line.setAttribute('stroke', l.color);
+    line.setAttribute('stroke-width', '2.5');
+    line.setAttribute('stroke-linecap', 'round');
+    if (l.dash !== 'none') line.setAttribute('stroke-dasharray', l.dash);
+    line.style.filter = `drop-shadow(0 0 4px ${l.color})`;
+
+    // Click to remove
+    const hitline = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    hitline.setAttribute('x1', x1); hitline.setAttribute('y1', y1);
+    hitline.setAttribute('x2', x2); hitline.setAttribute('y2', y2);
+    hitline.setAttribute('stroke', 'transparent');
+    hitline.setAttribute('stroke-width', '12');
+    hitline.style.cursor = 'pointer';
+    hitline.addEventListener('click', () => {
+      links.splice(i, 1);
+      nodes[l.from].connections--;
+      nodes[l.to].connections--;
+      redrawLinks();
+      updateStats();
+      log('warn', `Koneksi ${nodes[l.from]?.label} ↔ ${nodes[l.to]?.label} diputus`);
+    });
+
+    g.appendChild(shadow);
+    g.appendChild(line);
+    g.appendChild(hitline);
+    svg.appendChild(g);
+  });
+}
+
+// =====================================================
+//  SELECT NODE
+// =====================================================
+function selectNode(id) {
+  deselectNode();
+  selectedNode = id;
+  document.getElementById(id).classList.add('selected');
+  showNodeInfo(id);
+}
+function deselectNode() {
+  if (selectedNode) {
+    document.getElementById(selectedNode)?.classList.remove('selected');
+    selectedNode = null;
+  }
+}
+function showNodeInfo(id) {
+  const n = nodes[id];
+  if (!n) return;
+  document.getElementById('selName').textContent = n.label;
+  document.getElementById('selType').textContent = n.def.label;
+  document.getElementById('selIP').value = n.ip;
+  document.getElementById('selStatus').textContent = n.on ? '🟢 Online' : '🔴 Offline';
+  document.getElementById('selConns').textContent = links.filter(l => l.from === id || l.to === id).length;
+  document.getElementById('selMAC').textContent = n.mac;
+}
+function updateIP(val) {
+  if (selectedNode) {
+    nodes[selectedNode].ip = val;
+    log('info', `IP ${nodes[selectedNode].label} diubah → ${val}`);
+  }
+}
+
+// =====================================================
+//  DELETE NODE
+// =====================================================
+function deleteNode(id) {
+  const n = nodes[id];
+  if (!n) return;
+  // Remove links
+  links = links.filter(l => {
+    if (l.from === id || l.to === id) {
+      if (l.from !== id) nodes[l.from].connections--;
+      if (l.to !== id) nodes[l.to].connections--;
+      return false;
+    }
+    return true;
+  });
+  delete nodes[id];
+  document.getElementById(id)?.remove();
+  if (selectedNode === id) selectedNode = null;
+  redrawLinks();
+  updateStats();
+  log('warn', `${n.label} dihapus dari jaringan`);
+}
+
+// =====================================================
+//  CONTEXT MENU
+// =====================================================
+function showCtxMenu(x, y, nodeId) {
+  const n = nodes[nodeId];
+  const menu = document.getElementById('ctxMenu');
+  menu.innerHTML = `
+    <div class="ctx-item" onclick="startConnect('${nodeId}'); hideCtx()">🔌 Hubungkan kabel</div>
+    <div class="ctx-item" onclick="pingFrom('${nodeId}'); hideCtx()">📡 Ping dari sini</div>
+    <div class="ctx-item" onclick="toggleDevice('${nodeId}'); hideCtx()">${n.on ? '⛔ Matikan' : '✅ Hidupkan'}</div>
+    <div class="ctx-item" onclick="renameNode('${nodeId}'); hideCtx()">✏️ Ganti nama</div>
+    <div class="ctx-item sep del" onclick="deleteNode('${nodeId}'); hideCtx()">🗑 Hapus perangkat</div>`;
+  menu.style.left = x + 'px';
+  menu.style.top  = y + 'px';
+  menu.style.display = 'block';
+  setTimeout(() => document.addEventListener('click', hideCtx, { once: true }), 0);
+}
+function hideCtx() {
+  document.getElementById('ctxMenu').style.display = 'none';
+}
+
+function toggleDevice(id) {
+  nodes[id].on = !nodes[id].on;
+  const status = document.getElementById(id + '-status');
+  if (status) status.className = 'node-status' + (nodes[id].on ? '' : ' off');
+  log(nodes[id].on ? 'success' : 'warn', `${nodes[id].label} ${nodes[id].on ? 'dihidupkan' : 'dimatikan'}`);
+  if (selectedNode === id) showNodeInfo(id);
+}
+function renameNode(id) {
+  const name = prompt('Nama baru:', nodes[id].label);
+  if (name) {
+    nodes[id].label = name;
+    document.getElementById(id + '-label').textContent = name;
+    if (selectedNode === id) showNodeInfo(id);
+  }
+}
+
+// =====================================================
+//  SIMULATION - PACKET ANIMATION
+// =====================================================
+function startSimulation() {
+  if (simRunning) return;
+  if (links.length === 0) { log('error', 'Tidak ada koneksi! Hubungkan perangkat dulu.'); return; }
+  simRunning = true;
+  document.getElementById('simBtn').style.display = 'none';
+  document.getElementById('stopBtn').style.display = '';
+  document.getElementById('modeLabel').textContent = 'SIMULASI AKTIF';
+  log('success', '▶ Simulasi dimulai — data mengalir!');
+
+  simInterval = setInterval(() => {
+    const activeLinks = links.filter(l => nodes[l.from]?.on && nodes[l.to]?.on);
+    if (activeLinks.length === 0) return;
+    const l = activeLinks[Math.floor(Math.random() * activeLinks.length)];
+    const rev = Math.random() > 0.5;
+    animatePacket(rev ? l.to : l.from, rev ? l.from : l.to, l.color);
+  }, 600);
+}
+
+function stopSimulation() {
+  simRunning = false;
+  clearInterval(simInterval);
+  document.getElementById('simBtn').style.display = '';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('modeLabel').textContent = 'SANDBOX MODE';
+  // Remove all packets
+  document.querySelectorAll('.packet').forEach(p => p.remove());
+  log('warn', '⏹ Simulasi dihentikan');
+}
+
+function animatePacket(fromId, toId, color) {
+  const from = nodes[fromId], to = nodes[toId];
+  if (!from || !to) return;
+
+  const packet = document.createElement('div');
+  packet.className = 'packet';
+  packet.style.background = color;
+  packet.style.color = color;
+  packet.style.width = '8px';
+  packet.style.height = '8px';
+
+  const x1 = from.x + 36, y1 = from.y + 36;
+  const x2 = to.x + 36,   y2 = to.y + 36;
+
+  packet.style.left = x1 + 'px';
+  packet.style.top  = y1 + 'px';
+  canvasWrap.appendChild(packet);
+
+  const start = performance.now();
+  const dur = 600 + Math.random() * 400;
+
+  function step(ts) {
+    const t = Math.min((ts - start) / dur, 1);
+    const ease = t < 0.5 ? 2*t*t : -1+(4-2*t)*t;
+    packet.style.left = (x1 + (x2 - x1) * ease) + 'px';
+    packet.style.top  = (y1 + (y2 - y1) * ease) + 'px';
+    if (t < 1) {
+      requestAnimationFrame(step);
+    } else {
+      packet.remove();
+      packetCount++;
+      updateStats();
+      if (Math.random() < 0.05) {
+        errorCount++;
+        updateStats();
+        log('error', `Packet loss: ${from.label} → ${to.label}`);
+      }
+    }
+  }
+  requestAnimationFrame(step);
+}
+
+// =====================================================
+//  PING
+// =====================================================
+function pingAll() {
+  if (links.length === 0) { log('error', 'Tidak ada koneksi!'); return; }
+  log('info', 'Mengirim PING ke semua perangkat...');
+  Object.keys(nodes).forEach((id, i) => {
+    setTimeout(() => {
+      if (!nodes[id]) return;
+      const n = nodes[id];
+      if (!n.on) { log('error', `PING ${n.ip}: Request timeout (offline)`); return; }
+      const ring = document.createElement('div');
+      ring.className = 'ping-ring';
+      ring.style.left = (n.x + 16) + 'px';
+      ring.style.top  = (n.y + 16) + 'px';
+      ring.style.width = '40px';
+      ring.style.height = '40px';
+      canvasWrap.appendChild(ring);
+      setTimeout(() => ring.remove(), 1000);
+      log('success', `PING ${n.ip} (${n.label}): Reply 1ms TTL=64`);
+    }, i * 300);
+  });
+}
+
+function pingFrom(id) {
+  const from = nodes[id];
+  if (!from) return;
+  log('info', `PING dari ${from.label} ke semua...`);
+  const connected = links
+    .filter(l => l.from === id || l.to === id)
+    .map(l => l.from === id ? l.to : l.from);
+  connected.forEach((toId, i) => {
+    setTimeout(() => {
+      animatePacket(id, toId, '#39ff14');
+      const to = nodes[toId];
+      if (to?.on) log('success', `${from.ip} → ${to?.ip}: Reply OK`);
+      else log('error', `${from.ip} → ${to?.ip}: Timeout`);
+    }, i * 400);
+  });
+}
+
+// =====================================================
+//  TOPOLOGY PRESETS
+// =====================================================
+function clearCanvas() {
+  stopSimulation();
+  Object.keys(nodes).forEach(id => document.getElementById(id)?.remove());
+  nodes = {};
+  links = [];
+  nodeCounter = 0;
+  packetCount = 0;
+  errorCount = 0;
+  svg.querySelectorAll('.link-group').forEach(e => e.remove());
+  selectedNode = null;
+  cancelConnect();
+  updateStats();
+  log('warn', 'Canvas direset');
+}
+
+function loadPreset(name) {
+  clearCanvas();
+  setTimeout(() => {
+    const w = canvasWrap.offsetWidth;
+    const h = canvasWrap.offsetHeight;
+    const cx = w / 2 - 36;
+    const cy = h / 2 - 36;
+
+    if (name === 'star') {
+      const sw = addNode('switch', cx, cy, { label: 'Switch-1', ip: '192.168.1.1' });
+      const pcs = [
+        ['pc','PC-1','192.168.1.10'], ['pc','PC-2','192.168.1.11'],
+        ['laptop','Laptop-1','192.168.1.12'], ['pc','PC-3','192.168.1.13'],
+        ['server','Server-1','192.168.1.100'],
+      ];
+      pcs.forEach(([type, label, ip], i) => {
+        const ang = (i / pcs.length) * Math.PI * 2 - Math.PI / 2;
+        const r = 160;
+        const id = addNode(type, cx + Math.cos(ang)*r, cy + Math.sin(ang)*r, { label, ip });
+        links.push({ from: sw, to: id, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+        nodes[sw].connections++; nodes[id].connections++;
+      });
+      log('success', '⭐ Topologi Star dimuat!');
+    }
+    else if (name === 'bus') {
+      const n = 5;
+      const ids = [];
+      const types = ['pc','pc','server','laptop','printer'];
+      for (let i = 0; i < n; i++) {
+        const x = 60 + i * (w-140) / (n-1);
+        const id = addNode(types[i], x, cy - 40, { label: types[i].toUpperCase()+'-'+(i+1), ip: `192.168.1.${10+i}` });
+        ids.push(id);
+      }
+      for (let i = 0; i < ids.length - 1; i++) {
+        links.push({ from: ids[i], to: ids[i+1], cable: 'serial', color: '#ffcc00', dash: '8,4' });
+        nodes[ids[i]].connections++; nodes[ids[i+1]].connections++;
+      }
+      log('success', '🚌 Topologi Bus dimuat!');
+    }
+    else if (name === 'ring') {
+      const n = 6;
+      const ids = [];
+      const types = ['router','switch','pc','server','laptop','pc'];
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
+        const r = 160;
+        const id = addNode(types[i], cx + Math.cos(ang)*r, cy + Math.sin(ang)*r, { label: types[i].toUpperCase()+'-'+(i+1), ip: `192.168.1.${i+1}` });
+        ids.push(id);
+      }
+      for (let i = 0; i < ids.length; i++) {
+        const next = ids[(i+1) % ids.length];
+        links.push({ from: ids[i], to: next, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+        nodes[ids[i]].connections++; nodes[next].connections++;
+      }
+      log('success', '💍 Topologi Ring dimuat!');
+    }
+    else if (name === 'mesh') {
+      const n = 5;
+      const ids = [];
+      const types = ['router','router','router','router','switch'];
+      for (let i = 0; i < n; i++) {
+        const ang = (i / n) * Math.PI * 2;
+        const r = 140;
+        const id = addNode(types[i], cx + Math.cos(ang)*r, cy + Math.sin(ang)*r, { label: types[i].toUpperCase()+'-'+(i+1), ip: `10.0.${i}.1` });
+        ids.push(id);
+      }
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i+1; j < ids.length; j++) {
+          links.push({ from: ids[i], to: ids[j], cable: 'fiber', color: '#ff6b35', dash: 'none' });
+          nodes[ids[i]].connections++; nodes[ids[j]].connections++;
+        }
+      }
+      log('success', '🕸 Topologi Mesh dimuat!');
+    }
+    else if (name === 'tree') {
+      const root = addNode('router', cx, 40, { label: 'Router-Core', ip: '10.0.0.1' });
+      const sw1 = addNode('switch', cx - 160, cy - 60, { label: 'Switch-A', ip: '192.168.1.1' });
+      const sw2 = addNode('switch', cx + 160, cy - 60, { label: 'Switch-B', ip: '192.168.2.1' });
+      links.push({ from: root, to: sw1, cable: 'fiber', color: '#ff6b35', dash: 'none' });
+      links.push({ from: root, to: sw2, cable: 'fiber', color: '#ff6b35', dash: 'none' });
+      nodes[root].connections += 2; nodes[sw1].connections++; nodes[sw2].connections++;
+
+      [['PC-1','192.168.1.10'],['PC-2','192.168.1.11'],['Laptop-1','192.168.1.12']].forEach(([label, ip], i) => {
+        const id = addNode('pc', cx - 260 + i*80, cy + 100, { label, ip });
+        links.push({ from: sw1, to: id, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+        nodes[sw1].connections++; nodes[id].connections++;
+      });
+      [['Server-1','192.168.2.100'],['PC-3','192.168.2.11'],['Printer-1','192.168.2.50']].forEach(([label, ip], i) => {
+        const type = i === 0 ? 'server' : i === 2 ? 'printer' : 'pc';
+        const id = addNode(type, cx + 60 + i*80, cy + 100, { label, ip });
+        links.push({ from: sw2, to: id, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+        nodes[sw2].connections++; nodes[id].connections++;
+      });
+      log('success', '🌳 Topologi Tree dimuat!');
+    }
+    else if (name === 'hybrid') {
+      const router = addNode('router', cx, cy - 100, { label: 'Router-ISP', ip: '1.1.1.1' });
+      const fw = addNode('firewall', cx, cy, { label: 'Firewall', ip: '192.168.0.1' });
+      links.push({ from: router, to: fw, cable: 'fiber', color: '#ff6b35', dash: 'none' });
+      nodes[router].connections++; nodes[fw].connections++;
+
+      const sw = addNode('switch', cx - 120, cy + 100, { label: 'Core-Switch', ip: '192.168.1.1' });
+      const ap = addNode('ap', cx + 120, cy + 100, { label: 'Access Point', ip: '192.168.2.1' });
+      links.push({ from: fw, to: sw, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+      links.push({ from: fw, to: ap, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+      nodes[fw].connections += 2; nodes[sw].connections++; nodes[ap].connections++;
+
+      [['Server','server','192.168.1.100'],['PC-1','pc','192.168.1.10'],['PC-2','pc','192.168.1.11']].forEach(([label, type, ip], i) => {
+        const id = addNode(type, cx - 220 + i*80, cy + 200, { label, ip });
+        links.push({ from: sw, to: id, cable: 'ethernet', color: '#00d4ff', dash: 'none' });
+        nodes[sw].connections++; nodes[id].connections++;
+      });
+      [['Laptop-WiFi','laptop','192.168.2.10'],['Phone','laptop','192.168.2.11']].forEach(([label, type, ip], i) => {
+        const id = addNode(type, cx + 60 + i*100, cy + 200, { label, ip });
+        links.push({ from: ap, to: id, cable: 'wireless', color: '#bf5fff', dash: '5,5' });
+        nodes[ap].connections++; nodes[id].connections++;
+      });
+      log('success', '🔀 Topologi Hybrid dimuat!');
+    }
+
+    redrawLinks();
+    updateStats();
+  }, 100);
+}
+
+// =====================================================
+//  STATS & LOG
+// =====================================================
+function updateStats() {
+  document.getElementById('statDevices').textContent = Object.keys(nodes).length;
+  document.getElementById('statLinks').textContent = links.length;
+  document.getElementById('statPackets').textContent = packetCount;
+  document.getElementById('statErrors').textContent = errorCount;
+}
+
+const logEntries = [];
+function log(type, msg) {
+  const now = new Date();
+  const time = now.toTimeString().slice(0,8);
+  logEntries.unshift({ type, msg, time });
+  if (logEntries.length > 50) logEntries.pop();
+  renderLog();
+}
+function renderLog() {
+  const list = document.getElementById('logList');
+  list.innerHTML = logEntries.slice(0, 12).map(e =>
+    `<div class="log-entry ${e.type}"><span class="log-time">${e.time}</span>${e.msg}</div>`
+  ).join('');
+}
+
+// =====================================================
+//  TOOLTIP
+// =====================================================
+function showTooltip(el, d) {
+  const tip = document.getElementById('tooltip');
+  const rect = el.getBoundingClientRect();
+  tip.innerHTML = `<h4>${d.icon} ${d.label}</h4><p>${d.desc}</p><br><p style="color:var(--accent);font-size:0.6rem">Ports: ${d.ports} | Default IP: ${d.defaultIP}</p>`;
+  tip.style.left = (rect.right + 8) + 'px';
+  tip.style.top  = (rect.top - 10) + 'px';
+  tip.style.display = 'block';
+}
+function hideTooltip() {
+  document.getElementById('tooltip').style.display = 'none';
+}
+
+// =====================================================
+//  UTILS
+// =====================================================
+function randomMAC() {
+  return Array.from({length:6}, () => Math.floor(Math.random()*256).toString(16).padStart(2,'0')).join(':').toUpperCase();
+}
+
+// =====================================================
+//  START
+// =====================================================
+init();
+</script>
+</body>
+</html>
